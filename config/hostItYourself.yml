@@ -1,0 +1,151 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hostityourself-deployment
+  labels:
+    app.kubernetes.io/name: hostityourself
+    app.kubernetes.io/version: '1.0.0'
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: hostityourself-deployment
+  template:
+    metadata:
+      labels:
+        app: hostityourself-deployment
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - hostityourself-deployment
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: hostityourself-pod
+          image: 939277870253.dkr.ecr.ap-south-1.amazonaws.com/hostityourself:latest
+          ports:
+            - name: http
+              containerPort: 6013
+              protocol: TCP
+            - name: tcp
+              containerPort: 6113
+              protocol: TCP
+          env:
+            - name: AUTH_TCP_HOST
+              value: 'auth-service'
+            - name: AUTH_TCP_PORT
+              value: '6101'
+            - name: BOOKING_TCP_HOST
+              value: 'booking-service'
+            - name: BOOKING_TCP_PORT
+              value: '6107'
+            - name: NOTIFICATION_TCP_HOST
+              value: 'notifications-service'
+            - name: NOTIFICATION_TCP_PORT
+              value: '6103'
+            - name: PROPERTY_TCP_HOST
+              value: 'property-service'
+            - name: PROPERTY_TCP_PORT
+              value: '6105'
+            - name: CHANNEL_MANAGER_TCP_HOST
+              value: 'channelmanager-service'
+            - name: CHANNEL_MANAGER_TCP_PORT
+              value: '6109'
+            - name: CHANNEL_MANAGER_NEW_TCP_HOST
+              value: 'channel-manager-new-service'
+            - name: CHANNEL_MANAGER_NEW_TCP_PORT
+              value: '6111'
+            - name: CHANNEL_MANAGER_X_TCP_HOST
+              value: 'channel-manager-x-service'
+            - name: CHANNEL_MANAGER_X_TCP_PORT
+              value: '6114'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet:
+              path: /host-it-yourself/api
+              port: 6013
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /host-it-yourself/api
+              port: 6013
+            periodSeconds: 300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hostityourself-service
+spec:
+  selector:
+    app: hostityourself-deployment
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 6013
+    - name: tcp
+      protocol: TCP
+      port: 6113
+      targetPort: 6113
+  type: NodePort
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: hostityourself-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: hostityourself-deployment
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hostityourself-pdb
+spec:
+  maxUnavailable: '25%'
+  selector:
+    matchLabels:
+      app: hostityourself-deployment
+  unhealthyPodEvictionPolicy: AlwaysAllow

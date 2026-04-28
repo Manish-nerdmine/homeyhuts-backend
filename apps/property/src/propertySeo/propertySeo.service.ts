@@ -1,0 +1,226 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import {
+  PropertyDocument,
+  PropertyAddressDocument,
+  PropertyTypeDocument,
+  PropertyAmenitiesDocument,
+  PropertyUniqueDocument,
+  PropertySeoDocument,
+} from '@app/common';
+import { PropertySeoRepository } from './propertySeo.repository';
+import { generatePropertySeo, PropertySeoInput } from './seo-generator.util';
+import { UpdateSeoDto } from './dto/propertySeo.dto';
+
+@Injectable()
+export class PropertySeoService {
+  private readonly logger = new Logger(PropertySeoService.name);
+
+  constructor(
+    private readonly propertySeoRepository: PropertySeoRepository,
+    @InjectModel(PropertyDocument.name)
+    private readonly propertyModel: Model<PropertyDocument>,
+    @InjectModel(PropertyAddressDocument.name)
+    private readonly propertyAddressModel: Model<PropertyAddressDocument>,
+    @InjectModel(PropertyTypeDocument.name)
+    private readonly propertyTypeModel: Model<PropertyTypeDocument>,
+    @InjectModel(PropertyAmenitiesDocument.name)
+    private readonly propertyAmenitiesModel: Model<PropertyAmenitiesDocument>,
+    @InjectModel(PropertyUniqueDocument.name)
+    private readonly propertyUniqueModel: Model<PropertyUniqueDocument>,
+  ) {}
+
+  /**
+   * Generate SEO data for a single property by its ObjectId.
+   * Called automatically when property is activated.
+   */
+  async generateSeoForProperty(propertyId: Types.ObjectId): Promise<PropertySeoDocument> {
+    this.logger.log(`Generating SEO for property: ${propertyId}`);
+
+    const property = await this.propertyModel.findById(propertyId).lean().exec();
+    if (!property) {
+      throw new NotFoundException(`Property not found: ${propertyId}`);
+    }
+
+    return this.buildAndUpsertSeo(property);
+  }
+
+  /**
+   * Generate SEO data for a property by its serialId.
+   */
+  async generateSeoBySerialId(propertySerialId: number): Promise<PropertySeoDocument> {
+    this.logger.log(`Generating SEO for propertySerialId: ${propertySerialId}`);
+
+    const property = await this.propertyModel
+      .findOne({ propertySerialId, deleted: false })
+      .lean()
+      .exec();
+    if (!property) {
+      throw new NotFoundException(`Property not found with serialId: ${propertySerialId}`);
+    }
+
+    return this.buildAndUpsertSeo(property);
+  }
+
+  /**
+   * Build SEO input from property data & upsert into DB
+   */
+  private async buildAndUpsertSeo(property: any): Promise<PropertySeoDocument> {
+    // Fetch related data in parallel
+    const [address, propertyType, amenities, uniqueFeatures] = await Promise.all([
+      this.propertyAddressModel
+        .findOne({ propertyId: property._id, deleted: false })
+        .lean()
+        .exec(),
+      property.propertyTypeId
+        ? this.propertyTypeModel.findById(property.propertyTypeId).lean().exec()
+        : null,
+      property.propertyAmenitiesId?.length
+        ? this.propertyAmenitiesModel
+            .find({ _id: { $in: property.propertyAmenitiesId } })
+            .lean()
+            .exec()
+        : [],
+      property.propertyUniqueId?.length
+        ? this.propertyUniqueModel
+            .find({ _id: { $in: property.propertyUniqueId } })
+            .lean()
+            .exec()
+        : [],
+    ]);
+
+    const seoInput: PropertySeoInput = {
+      propertyId: property._id.toString(),
+      propertySerialId: property.propertySerialId,
+      title: property.title || '',
+      city: address?.city || address?.googleCity || '',
+      propertyTypeName: propertyType?.name || 'Property',
+      amenityNames: (amenities as any[])?.map((a) => a.name) || [],
+      uniqueFeatureNames: (uniqueFeatures as any[])?.map((u) => u.name) || [],
+      description: property.description || '',
+      neighbourhood: property.neighbourhood || '',
+      landmark: address?.landmark || '',
+    };
+
+    const generated = generatePropertySeo(seoInput);
+
+    // Handle slug collision by appending random suffix
+    let finalSlug = generated.slug;
+    const existingSeo = await this.propertySeoRepository.findBySlug(finalSlug);
+    if (existingSeo && existingSeo.propertyId.toString() !== property._id.toString()) {
+      finalSlug = `${finalSlug}-${Date.now().toString(36)}`;
+      generated.canonicalUrl = generated.canonicalUrl.replace(generated.slug, finalSlug);
+    }
+
+    return this.propertySeoRepository.upsertSeoSkipManualOverride(property._id, {
+      propertyId: property._id,
+      propertySerialId: property.propertySerialId,
+      slug: finalSlug,
+      seoTitle: generated.seoTitle,
+      metaDescription: generated.metaDescription,
+      keywords: generated.keywords,
+      canonicalUrl: generated.canonicalUrl,
+      ogTitle: generated.ogTitle,
+      ogDescription: generated.ogDescription,
+      h1Tag: generated.h1Tag,
+      breadcrumb: generated.breadcrumb,
+      isAutoGenerated: true,
+      isManualOverride: false,
+    } as any);
+  }
+
+  /**
+   * Bulk generate SEO for all active properties
+   */
+  async generateBulkSeo(limit?: number): Promise<{
+    total: number;
+    generated: number;
+    skipped: number;
+    errors: number;
+  }> {
+    const query: any = {
+      propertyStatus: 'activated',
+      deleted: false,
+    };
+
+    const cursor = this.propertyModel
+      .find(query)
+      .select('_id propertySerialId title description neighbourhood propertyTypeId propertyAmenitiesId propertyUniqueId')
+      .lean()
+      .cursor();
+
+    let total = 0;
+    let generated = 0;
+    let skipped = 0;
+    let errors = 0;
+    let processed = 0;
+
+    for await (const property of cursor) {
+      if (limit && processed >= limit) break;
+      total++;
+      processed++;
+
+      try {
+        const result = await this.buildAndUpsertSeo(property);
+        if (result) {
+          generated++;
+        } else {
+          skipped++; // manual override exists
+        }
+
+        if (processed % 50 === 0) {
+          this.logger.log(`SEO Bulk Progress: ${processed} processed, ${generated} generated, ${skipped} skipped`);
+        }
+      } catch (error) {
+        errors++;
+        this.logger.error(`SEO generation failed for property ${property._id}: ${error.message}`);
+      }
+    }
+
+    this.logger.log(
+      `SEO Bulk Complete — Total: ${total}, Generated: ${generated}, Skipped: ${skipped}, Errors: ${errors}`,
+    );
+
+    return { total, generated, skipped, errors };
+  }
+
+  /**
+   * Get SEO by propertyId
+   */
+  async getSeoByPropertyId(propertyId: Types.ObjectId): Promise<PropertySeoDocument> {
+    const seo = await this.propertySeoRepository.findByPropertyId(propertyId);
+    if (!seo) {
+      throw new NotFoundException(`SEO data not found for property: ${propertyId}`);
+    }
+    return seo;
+  }
+
+  /**
+   * Get SEO by slug
+   */
+  async getSeoBySlug(slug: string): Promise<PropertySeoDocument> {
+    const seo = await this.propertySeoRepository.findBySlug(slug);
+    if (!seo) {
+      throw new NotFoundException(`SEO data not found for slug: ${slug}`);
+    }
+    return seo;
+  }
+
+  /**
+   * Manually override SEO data
+   */
+  async updateSeo(
+    propertyId: Types.ObjectId,
+    updateSeoDto: UpdateSeoDto,
+  ): Promise<PropertySeoDocument> {
+    return this.propertySeoRepository.updateManualOverride(propertyId, updateSeoDto as any);
+  }
+
+  /**
+   * Get all SEO records (paginated)
+   */
+  async getAllSeo(page: number = 1, limit: number = 20) {
+    return this.propertySeoRepository.getAll(page, limit);
+  }
+}

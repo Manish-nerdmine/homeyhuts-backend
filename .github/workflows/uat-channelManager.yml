@@ -1,0 +1,35 @@
+name: UAT - Channel Manager
+
+on:
+  push:
+    branches: [uat]
+    paths:
+      - 'apps/channelManagerNew/**'
+  workflow_dispatch: 
+
+jobs:
+  channel-Module:
+    runs-on: homeyhuts-dev-runner
+
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'uat'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd uat/apps/channelManagerNew/
+          sudo cp .env.uat .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd uat
+          pnpm install --no-frozen-lockfile
+          pnpm build channelManagerNew
+          sudo service backend-uat-channelManager restart

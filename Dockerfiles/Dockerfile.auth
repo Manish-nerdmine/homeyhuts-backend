@@ -1,0 +1,14 @@
+FROM node:20-alpine AS build
+RUN npm install -g pnpm
+WORKDIR /usr/src/homeyhuts
+COPY package.json .
+COPY pnpm-lock.yaml .
+RUN pnpm install
+COPY . .
+WORKDIR /usr/src/homeyhuts/apps/auth
+RUN mv .env.prod .env
+RUN pnpm install
+WORKDIR /usr/src/homeyhuts
+RUN pnpm build auth
+EXPOSE 6001 6101
+CMD ["/usr/local/bin/pnpm", "start:auth"]

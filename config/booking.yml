@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking-deployment
+  labels:
+    app.kubernetes.io/name: booking
+    app.kubernetes.io/version: '1.0.0'
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: booking-deployment
+  template:
+    metadata:
+      labels:
+        app: booking-deployment
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - booking-deployment
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: booking-pod
+          image: 939277870253.dkr.ecr.ap-south-1.amazonaws.com/booking:latest
+          ports:
+            - name: http
+              containerPort: 6007
+              protocol: TCP
+            - name: tcp
+              containerPort: 6107
+              protocol: TCP
+          env:
+            - name: AUTH_TCP_HOST
+              value: 'auth-service'
+            - name: AUTH_TCP_PORT
+              value: '6101'
+            - name: NOTIFICATION_TCP_HOST
+              value: 'notifications-service'
+            - name: NOTIFICATION_TCP_PORT
+              value: '6103'
+            - name: PROPERTY_TCP_HOST
+              value: 'property-service'
+            - name: PROPERTY_TCP_PORT
+              value: '6105'
+            - name: CHANNEL_MANAGER_TCP_HOST
+              value: 'channelmanager-service'
+            - name: CHANNEL_MANAGER_TCP_PORT
+              value: '6109'
+            - name: SCHEDULE_TCP_HOST
+              value: 'schedule-service'
+            - name: SCHEDULE_TCP_PORT
+              value: '6110'
+            - name: CHANNEL_MANAGER_NEW_TCP_HOST
+              value: 'channel-manager-new-service'
+            - name: CHANNEL_MANAGER_NEW_TCP_PORT
+              value: '6111'
+            - name: CHANNEL_MANAGER_X_TCP_HOST
+              value: 'channel-manager-x-service'
+            - name: CHANNEL_MANAGER_X_TCP_PORT
+              value: '6114'
+            - name: HOST_IT_YOURSELF_TCP_HOST
+              value: 'hostityourself-service'
+            - name: HOST_IT_YOURSELF_TCP_PORT
+              value: '6113'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet:
+              path: /booking/api/v1
+              port: 6007
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /booking/api/v1
+              port: 6007
+            periodSeconds: 300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-service
+spec:
+  selector:
+    app: booking-deployment
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 6007
+    - name: tcp
+      protocol: TCP
+      port: 6107
+      targetPort: 6107
+  type: NodePort
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: booking-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: booking-deployment
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: booking-pdb
+spec:
+  maxUnavailable: '25%'
+  selector:
+    matchLabels:
+      app: booking-deployment
+  unhealthyPodEvictionPolicy: AlwaysAllow

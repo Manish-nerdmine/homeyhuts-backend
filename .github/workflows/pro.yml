@@ -1,0 +1,28 @@
+name: Production
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+       - 'apps/**'
+  workflow_dispatch:
+  
+jobs:
+
+  build:
+    runs-on: homeyhuts-prod
+    
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'prod'
+      
+      - name: Setting Environment Values
+        run: |
+           cd prod
+           echo "TOKEN: $TOKEN"
+           sudo chmod +x ./prod.sh
+           sudo -E /usr/bin/bash -c './prod.sh'
+        env:
+          TOKEN: ${{ secrets.TOKEN }}

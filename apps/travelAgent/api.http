@@ -1,0 +1,166 @@
+### Add Travel Agent
+POST http://localhost:3001/v1/travel-agent/add
+Content-Type: application/json
+
+{
+  "user": "60d5f72b2f8fb814b0c5e2e4",  // Example MongoDB ObjectId
+  "agentOrAgency": true,
+  "agentName": "John Doe",
+  "agentLicenceNumber": "LIC123456",
+  "agentDocs": [
+    "http://example.com/doc1.pdf",
+    "http://example.com/doc2.pdf"
+  ],
+  "address1": "123 Main St",
+  "address2": "Suite 4B",
+  "city": "New York",
+  "state": "60d5f72b2f8fb814b0c5e2e5",  // Example MongoDB ObjectId for state
+  "country": "60d5f72b2f8fb814b0c5e2e6",  // Example MongoDB ObjectId for country
+  "agentStatus": "Pending"
+}
+
+### Get Travel Agent by ID
+GET http://localhost:3001/v1/travel-agent/60d5f72b2f8fb814b0c5e2e4
+Content-Type: application/json
+
+### Get Travel Agent by User ID
+GET http://localhost:3001/v1/travel-agent/user/60d5f72b2f8fb814b0c5e2e7
+Content-Type: application/json
+
+### Add Rate Plan
+POST http://localhost:3001/v1/admin/rate-plan/add
+Content-Type: application/json
+
+{
+  "name": "Summer Discount",
+  "code": "SUMMER2025",
+  "description": "Discount for summer season",
+  "ratePlanType": "60d5f72b2f8fb814b0c5e2e8",  // Example MongoDB ObjectId for ratePlanType
+  "percentageOrValue": true,
+  "value": "15",  // Percentage
+  "propertyOrWhole": false,
+  "properties": [
+    {"property": "60d5f72b2f8fb814b0c5e2e9"}  // Example MongoDB ObjectId for property
+  ]
+}
+
+### Update Rate Plan
+PATCH http://localhost:3001/v1/admin/rate-plan/60d5f72b2f8fb814b0c5e2ea/update
+Content-Type: application/json
+
+{
+  "name": "Winter Discount",
+  "description": "Discount for winter season",
+  "ratePlanType": "60d5f72b2f8fb814b0c5e2eb",  // Example MongoDB ObjectId for ratePlanType
+  "percentageOrValue": false,
+  "value": "200",  // Fixed value
+  "propertyOrWhole": true,
+  "properties": [
+    {"property": "60d5f72b2f8fb814b0c5e2ec"}  // Example MongoDB ObjectId for property
+  ]
+}
+
+### Get Rate Plans
+GET http://localhost:3001/v1/admin/rate-plans
+Content-Type: application/json
+
+### Get Rate Plan by ID
+GET http://localhost:3001/v1/admin/rate-plan/60d5f72b2f8fb814b0c5e2ea
+Content-Type: application/json
+
+### Get Rate Plan by Agent ID
+GET http://localhost:3001/v1/admin/rate-plan/agent/12345
+Content-Type: application/json
+
+### Get Travel Agent Verification Details
+GET http://localhost:3001/v1/admin/travel-agent-verification?page=1&pageSize=10
+Content-Type: application/json
+
+
+# Add Agreement
+POST http://localhost:3001/v1/admin/agreement/add
+Content-Type: application/json
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+{
+  "name": "Sample Agreement",
+  "docURL": "https://example.com/agreement-doc",
+  "ratePlans": [
+    {
+      "ratePlanName": "Standard Plan",
+      "ratePlanDetails": "Standard rate plan with basic features"
+    },
+    {
+      "ratePlanName": "Premium Plan",
+      "ratePlanDetails": "Premium rate plan with additional features"
+    }
+  ],
+  "agentId": "60b8d7f6d7f8f7f9a6d6d9b1", 
+  "expiry": "2025-12-31T23:59:59.000Z"
+}
+
+
+# Add Agreement Rate Plan
+POST http://localhost:3001/v1/admin/agreement-rate-plan/add
+Content-Type: application/json
+Authorization: ""b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e""
+{
+  "agentId": "60b8d7f6d7f8f7f9a6d6d9b2",
+  "defaultRatePlan": "60b8d7f6d7f8f7f9a6d6d9b3",
+  "ratePlanApplies": [
+    {
+      "from": "2025-01-01T00:00:00.000Z",
+      "to": "2025-06-30T23:59:59.000Z",
+      "ratePlan": "60b8d7f6d7f8f7f9a6d6d9b4"
+    },
+    {
+      "from": "2025-07-01T00:00:00.000Z",
+      "to": "2025-12-31T23:59:59.000Z",
+      "ratePlan": "60b8d7f6d7f8f7f9a6d6d9b5"
+    }
+  ]
+}
+
+
+# Get Rate Plan By ID
+GET http://localhost:3001/v1/admin/rate-plan/{ratePlanId}
+Authorization: ""b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e""
+
+# Get Rate Plan By Agent ID
+GET http://localhost:3001/v1/admin/rate-plan/agent/{agentId}
+Authorization: ""b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e""
+
+# Get Travel Agent Agreement By Agent ID (Admin)
+GET http://localhost:3001/v1/admin/travel-agent-agreement/{travelAgentId}
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Agreement Rate Plan By ID
+GET http://localhost:3001/v1/admin/agreement-rate-plan/{ratePlanId}
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Travel Agent Verification Details
+GET http://localhost:3001/v1/admin/travel-agent-verification?field1=value1&field2=value2
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get All Agreements
+GET http://localhost:3001/v1/admin/all-agreements
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get All Rate Plans
+GET http://localhost:3001/v1/admin/rate-plans
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Agreement Rate Plans
+GET http://localhost:3001/v1/admin/agreement-rate-plan
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Rate Plan Types
+GET http://localhost:3001/v1/admin/rate-plan-types
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Agreement Rate Plan Types
+GET http://localhost:3001/v1/admin/agreement-rate-plan-types
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"
+
+# Get Agreement Rate Plan Value
+GET http://localhost:3001/v1/admin/agreement-rate-plan-value
+Authorization:"b85d33421cdb1dc99eacd0595f35b028ea0b32dfcd734c75779ec03d9bcecd486437e524fa07c319cc172d662de2159da755d3fe98e05fc1da7d5b3a1c40677e"

@@ -1,0 +1,34 @@
+name: Development - LMS
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/lms/**'
+  workflow_dispatch:
+  
+jobs:
+  Lms-Module:
+    runs-on: homeyhuts-dev-runner
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'dev'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd dev/apps/lms/
+          sudo cp .env.development .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd dev
+          pnpm install --no-frozen-lockfile
+          pnpm build lms
+          sudo service backend-dev-lms restart

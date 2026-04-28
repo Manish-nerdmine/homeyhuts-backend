@@ -1,0 +1,35 @@
+name: Development - Campaign
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/schedule/**'
+  workflow_dispatch:
+  
+jobs:
+  campaign-Module:
+    runs-on: homeyhuts-dev-runner
+
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'dev'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd dev/apps/schedule/
+          sudo cp .env.development .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd dev
+          pnpm install --no-frozen-lockfile
+          pnpm build schedule
+          sudo service backend-dev-schedule restart

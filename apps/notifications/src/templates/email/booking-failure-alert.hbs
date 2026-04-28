@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Booking Failure Alert</title>
+<meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f7; color: #333; }
+  .container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .header { padding: 24px 32px; text-align: center; }
+  .header.CRITICAL { background: #dc2626; }
+  .header.HIGH { background: #ea580c; }
+  .header.MEDIUM { background: #d97706; }
+  .header.LOW { background: #2563eb; }
+  .header h1 { color: #ffffff; font-size: 20px; margin: 0; }
+  .header .severity-badge { display: inline-block; background: rgba(255,255,255,0.2); color: #fff; padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-top: 8px; letter-spacing: 1px; }
+  .body { padding: 32px; }
+  .alert-type { font-size: 13px; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .alert-title { font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px; }
+  .description-box { background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; border-radius: 0 6px 6px 0; margin-bottom: 24px; font-size: 14px; line-height: 1.6; color: #991b1b; }
+  .description-box.MEDIUM { background: #fffbeb; border-left-color: #d97706; color: #92400e; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+  .info-table td { padding: 10px 12px; font-size: 14px; border-bottom: 1px solid #f3f4f6; }
+  .info-table td:first-child { color: #6b7280; font-weight: 500; width: 140px; }
+  .info-table td:last-child { color: #111827; font-weight: 600; }
+  .cta-btn { display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-size: 14px; font-weight: 600; margin-top: 8px; }
+  .cta-btn:hover { background: #1d4ed8; }
+  .footer { padding: 20px 32px; background: #f9fafb; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #f3f4f6; }
+  .timestamp { font-size: 12px; color: #9ca3af; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header {{severity}}">
+    <h1>🚨 BOOKING FAILURE ALERT</h1>
+    <div class="severity-badge">{{severity}}</div>
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+    <div class="alert-type">{{alertType}}</div>
+    <div class="alert-title">Booking {{bookingId}} — Action Required</div>
+
+    <!-- Description -->
+    <div class="description-box {{severity}}">
+      {{description}}
+    </div>
+
+    <!-- Booking Details -->
+    <table class="info-table">
+      <tr>
+        <td>Booking ID</td>
+        <td>{{bookingId}}</td>
+      </tr>
+      <tr>
+        <td>Property</td>
+        <td>{{propertyName}}</td>
+      </tr>
+      <tr>
+        <td>Guest</td>
+        <td>{{guestName}}</td>
+      </tr>
+      <tr>
+        <td>Guest Phone</td>
+        <td>{{guestPhone}}</td>
+      </tr>
+      <tr>
+        <td>Check-in</td>
+        <td>{{checkInDate}}</td>
+      </tr>
+      <tr>
+        <td>Check-out</td>
+        <td>{{checkOutDate}}</td>
+      </tr>
+      <tr>
+        <td>Booking Status</td>
+        <td>{{currentStatus}}</td>
+      </tr>
+      <tr>
+        <td>Payment Status</td>
+        <td>{{paymentStatus}}</td>
+      </tr>
+      <tr>
+        <td>Created At</td>
+        <td>{{createdAt}}</td>
+      </tr>
+    </table>
+
+    <!-- CTA -->
+    {{#if dashboardLink}}
+    <div style="text-align: center;">
+      <a href="{{dashboardLink}}" class="cta-btn">View in Dashboard →</a>
+    </div>
+    {{/if}}
+
+    <div class="timestamp">Alert generated at {{alertTime}}</div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <p>HomeyHuts Admin Alert System — Automated Booking Monitoring</p>
+    <p style="margin-top: 4px;">This is an automated alert. Do not reply to this email.</p>
+  </div>
+</div>
+</body>
+</html>

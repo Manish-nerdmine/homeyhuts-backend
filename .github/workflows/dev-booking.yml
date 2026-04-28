@@ -1,0 +1,35 @@
+name: Development - Booking
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/booking/**'
+  workflow_dispatch:
+  
+jobs:
+  Booking-Module:
+    runs-on: homeyhuts-dev-runner
+
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'dev'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Install, Build and Deploy - Booking
+        run: |
+          cd dev/apps/booking/
+          sudo cp .env.development .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Build and Deploy - Booking
+        run: |
+          cd dev
+          pnpm install --no-frozen-lockfile
+          pnpm build booking
+          sudo service backend-dev-booking restart

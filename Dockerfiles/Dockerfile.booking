@@ -1,0 +1,14 @@
+FROM node:20-alpine As build
+RUN npm install -g pnpm
+WORKDIR /usr/src/homeyhuts
+COPY package.json .
+COPY pnpm-lock.yaml .
+RUN pnpm install
+COPY . .
+WORKDIR /usr/src/homeyhuts/apps/booking
+RUN mv .env.prod .env
+RUN pnpm install
+WORKDIR /usr/src/homeyhuts
+RUN pnpm build booking
+EXPOSE 6007 6107
+CMD ["/usr/local/bin/pnpm", "start:booking"]

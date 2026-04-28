@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: files-deployment
+  labels:
+    app.kubernetes.io/name: files
+    app.kubernetes.io/version: '1.0.0'
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: files-deployment
+  template:
+    metadata:
+      labels:
+        app: files-deployment
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - files-deployment
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: files-pod
+          image: 939277870253.dkr.ecr.ap-south-1.amazonaws.com/files:latest
+          ports:
+            - name: http
+              containerPort: 6004
+              protocol: TCP
+            - name: tcp
+              containerPort: 6104
+              protocol: TCP
+          env:
+            - name: AUTH_TCP_HOST
+              value: 'auth-service'
+            - name: AUTH_TCP_PORT
+              value: '6101'
+            - name: PROPERTY_TCP_HOST
+              value: 'property-service'
+            - name: PROPERTY_TCP_PORT
+              value: '6105'
+            - name: BOOKING_TCP_HOST
+              value: 'booking-service'
+            - name: BOOKING_TCP_PORT
+              value: '6107'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet:
+              path: /files/api/v1
+              port: 6004
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /files/api/v1
+              port: 6004
+            periodSeconds: 300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: files-service
+spec:
+  selector:
+    app: files-deployment
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 6004
+    - name: tcp
+      protocol: TCP
+      port: 6104
+      targetPort: 6104
+  type: NodePort
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: files-vpa
+spec:
+  targetRef:
+    apiVersion: 'apps/v1'
+    kind: Deployment
+    name: files-deployment
+  updatePolicy:
+    updateMode: 'Auto'
+  resourcePolicy:
+    containerPolicies:
+      - containerName: '*'
+        minAllowed:
+          cpu: 100m
+          memory: 128Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: files-pdb
+spec:
+  maxUnavailable: '25%'
+  selector:
+    matchLabels:
+      app: files-deployment
+  unhealthyPodEvictionPolicy: AlwaysAllow

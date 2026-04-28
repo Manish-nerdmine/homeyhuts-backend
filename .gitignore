@@ -1,0 +1,66 @@
+# compiled output
+/dist
+**/node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# OS
+.DS_Store
+
+# Tests
+/coverage
+/.nyc_output
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.agent
+.gemini
+.trae
+
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.development
+!**/.env.production
+!**/.env.staging
+!**/.env.local
+!**/.env.uat
+
+# Redis dumps
+dump.rdb
+
+# Local development only - Memory monitoring utilities
+libs/common/src/utils/memory-monitor.util.ts
+docs/MEMORY-ANALYSIS-GUIDE.md
+docs/memory-monitoring-examples.ts
+docs/LOCAL-DEV-ONLY-README.md
+docs/ERROR-LOGGING-FIX.md
+LOCAL-DEV-EXAMPLE.ts
+doc
+
+# NGINX
+local-nginx.conf
+start-nginx.sh
+stop-nginx.sh
+nginx.conf
+.kilo

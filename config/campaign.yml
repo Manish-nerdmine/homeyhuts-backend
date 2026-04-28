@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campaign-deployment
+  labels:
+    app.kubernetes.io/name: campaign
+    app.kubernetes.io/version: '1.0.0'
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: campaign-deployment
+  template:
+    metadata:
+      labels:
+        app: campaign-deployment
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - campaign-deployment
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: campaign-pod
+          image: 939277870253.dkr.ecr.ap-south-1.amazonaws.com/campaign:latest
+          ports:
+            - name: http
+              containerPort: 6002
+              protocol: TCP
+            - name: tcp
+              containerPort: 6102
+              protocol: TCP
+          env:
+            - name: NOTIFICATION_TCP_HOST
+              value: 'notifications-service'
+            - name: NOTIFICATION_TCP_PORT
+              value: '6103'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet:
+              path: /campaign/api/v1
+              port: 6002
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /campaign/api/v1
+              port: 6002
+            periodSeconds: 300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campaign-service
+spec:
+  selector:
+    app: campaign-deployment
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 6002
+    - name: tcp
+      protocol: TCP
+      port: 6102
+      targetPort: 6102
+  type: NodePort
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: campaign-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: campaign-deployment
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: campaign-pdb
+spec:
+  maxUnavailable: '25%'
+  selector:
+    matchLabels:
+      app: campaign-deployment
+  unhealthyPodEvictionPolicy: AlwaysAllow

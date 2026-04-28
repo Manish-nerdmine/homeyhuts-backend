@@ -1,0 +1,135 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications-deployment
+  labels:
+    app.kubernetes.io/name: notifications
+    app.kubernetes.io/version: '1.0.0'
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: notifications-deployment
+  template:
+    metadata:
+      labels:
+        app: notifications-deployment
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - notifications-deployment
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: notifications-pod
+          image: 939277870253.dkr.ecr.ap-south-1.amazonaws.com/notifications:latest
+          ports:
+            - name: http
+              containerPort: 6003
+              protocol: TCP
+            - name: tcp
+              containerPort: 6103
+              protocol: TCP
+          env:
+            - name: AUTH_TCP_HOST
+              value: 'auth-service'
+            - name: AUTH_TCP_PORT
+              value: '6101'
+            - name: BOOKING_TCP_HOST
+              value: 'booking-service'
+            - name: BOOKING_TCP_PORT
+              value: '6107'
+            - name: NOTIFICATION_TCP_HOST
+              value: 'notifications-service'
+            - name: NOTIFICATION_TCP_PORT
+              value: '6107'
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '256Mi'
+          readinessProbe:
+            httpGet:
+              path: /notifications/api/v1
+              port: 6003
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /notifications/api/v1
+              port: 6003
+            periodSeconds: 300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications-service
+spec:
+  selector:
+    app: notifications-deployment
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 6003
+    - name: tcp
+      protocol: TCP
+      port: 6103
+      targetPort: 6103
+  type: NodePort
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notifications-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notifications-deployment
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notifications-pdb
+spec:
+  maxUnavailable: '25%'
+  selector:
+    matchLabels:
+      app: notifications-deployment
+  unhealthyPodEvictionPolicy: AlwaysAllow

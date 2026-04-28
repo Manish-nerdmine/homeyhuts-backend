@@ -1,0 +1,82 @@
+FROM surnet/alpine-wkhtmltopdf:3.16.2-0.12.6-full AS wkhtmltopdf
+
+FROM node:20-alpine AS builder
+
+WORKDIR /usr/src/homeyhuts
+
+# Copy wkhtmltopdf binary and library to proper locations
+COPY --from=wkhtmltopdf /bin/wkhtmltopdf /usr/local/bin/wkhtmltopdf
+COPY --from=wkhtmltopdf /bin/libwkhtmltox.so /usr/lib/libwkhtmltox.so
+RUN chmod +x /usr/local/bin/wkhtmltopdf
+
+# Use corepack to install the pinned pnpm version
+RUN corepack enable && corepack prepare pnpm@10.12.2 --activate
+
+# Install root dependencies first for better layer caching
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+# Install notifications app deps without downloading bundled Chromium
+ENV PUPPETEER_SKIP_DOWNLOAD=1
+WORKDIR /usr/src/homeyhuts/apps/notifications
+COPY apps/notifications/package.json ./
+RUN pnpm install
+
+# Copy full source and build
+WORKDIR /usr/src/homeyhuts
+COPY . .
+WORKDIR /usr/src/homeyhuts/apps/notifications
+RUN if [ -f .env.prod ]; then cp .env.prod .env; fi
+
+WORKDIR /usr/src/homeyhuts
+RUN pnpm build notifications
+RUN pnpm prune --prod
+
+FROM node:20-alpine AS runtime
+
+# Install runtime dependencies needed by wkhtmltopdf and Puppeteer
+RUN apk add --no-cache \
+    libstdc++ \
+    libx11 \
+    libxrender \
+    libxext \
+    libssl3 \
+    ca-certificates \
+    fontconfig \
+    freetype \
+    ttf-dejavu \
+    ttf-freefont \
+    fontconfig \
+    libxrender \
+    libxext \
+    libssl3 \
+    ca-certificates \
+    fontconfig \
+    freetype \
+    ttf-dejavu \
+    ttf-droid \
+    ttf-freefont \
+    ttf-liberation \
+    libjpeg-turbo \
+    chromium \
+    bash \
+    && fc-cache -f \
+    && if [ ! -f /usr/bin/chromium-browser ] && [ -f /usr/bin/chromium ]; then ln -sf /usr/bin/chromium /usr/bin/chromium-browser; fi
+
+# Copy wkhtmltopdf binary and library to proper locations
+COPY --from=wkhtmltopdf /bin/wkhtmltopdf /usr/local/bin/wkhtmltopdf
+COPY --from=wkhtmltopdf /bin/libwkhtmltox.so /usr/lib/libwkhtmltox.so
+COPY --from=wkhtmltopdf /usr/lib/libssl.so.1.1 /usr/lib/libssl.so.1.1
+COPY --from=wkhtmltopdf /usr/lib/libcrypto.so.1.1 /usr/lib/libcrypto.so.1.1
+RUN chmod +x /usr/local/bin/wkhtmltopdf
+
+ENV NODE_ENV=production
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+WORKDIR /usr/src/homeyhuts
+COPY --from=builder /usr/src/homeyhuts/dist ./dist
+COPY --from=builder /usr/src/homeyhuts/node_modules ./node_modules
+COPY --from=builder /usr/src/homeyhuts/apps/notifications/.env ./apps/notifications/.env
+
+EXPOSE 6003 6103
+CMD ["node", "dist/apps/notifications/main.js"]

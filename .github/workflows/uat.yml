@@ -1,0 +1,31 @@
+name: UAT
+
+on:
+  push:
+    branches: [uat]
+    paths-ignore:
+       - 'apps/**'
+    
+jobs:
+  build:
+    runs-on: homeyhuts-dev-runner
+    
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'uat'
+
+      - name: Installing Packages
+        run: |
+          cd uat
+          pnpm install --no-frozen-lockfile
+      
+      - name: Setting Environment Values
+        run: |
+           cd uat
+           echo "TOKEN: $TOKEN"
+           sudo chmod +x ./uat.sh
+           sudo -E /usr/bin/bash -c './uat.sh'
+        env:
+          TOKEN: ${{ secrets.TOKEN }}

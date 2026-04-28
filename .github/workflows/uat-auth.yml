@@ -1,0 +1,35 @@
+name: UAT - Auth
+
+on:
+  push:
+    branches: [uat]
+    paths:
+      - 'apps/auth/**'
+  workflow_dispatch: 
+
+jobs:
+  Auth-Module:
+    runs-on: homeyhuts-dev-runner
+
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'uat'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd uat/apps/auth/
+          cp .env.uat .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd uat
+          pnpm install --no-frozen-lockfile
+          pnpm build auth
+          sudo service backend-uat-auth restart

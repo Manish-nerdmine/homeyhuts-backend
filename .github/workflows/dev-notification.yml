@@ -1,0 +1,35 @@
+name: Development - Notification
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/notifications/**'
+  workflow_dispatch:
+  
+jobs:
+  Notifications-Module:
+    runs-on: homeyhuts-dev-runner
+
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'dev'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd dev/apps/notifications/
+          sudo cp .env.development .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd dev
+          pnpm install --no-frozen-lockfile
+          pnpm build notifications
+          sudo service backend-dev-notification restart

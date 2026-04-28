@@ -1,0 +1,14 @@
+**/node_modules
+dist
+.git
+coverage
+**/*.log
+Dockerfiles/*.log
+*.log
+npm-debug.log*
+pnpm-debug.log*
+dump.rdb
+.DS_Store
+tmp
+tmp/
+.env

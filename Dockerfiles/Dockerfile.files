@@ -1,0 +1,16 @@
+FROM node:20-alpine AS build
+RUN npm install -g pnpm
+WORKDIR /usr/src/homeyhuts
+COPY package.json .
+COPY pnpm-lock.yaml .
+RUN pnpm install
+RUN pnpm install --include=optional sharp
+COPY . .
+WORKDIR /usr/src/homeyhuts/apps/files
+RUN mv .env.prod .env
+RUN pnpm install
+WORKDIR /usr/src/homeyhuts
+ENV NODE_OPTIONS="--max-old-space-size=6144"
+RUN pnpm build files
+EXPOSE 6004
+CMD ["/usr/local/bin/pnpm", "start:files"]

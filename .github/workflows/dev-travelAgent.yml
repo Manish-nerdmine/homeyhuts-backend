@@ -1,0 +1,34 @@
+name: Development - Travel Agent
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/travelAgent/**'
+  workflow_dispatch:
+  
+jobs:
+  TravelAgent-Module:
+    runs-on: homeyhuts-dev-runner
+    steps:
+      - name: Clone repositories
+        uses: actions/checkout@v4
+        with:
+          path: 'dev'
+          ref: ${{ github.sha }}
+          clean: false
+          fetch-depth: 1
+          sparse-checkout: ''
+
+      - name: Installing Packages
+        run: |
+          cd dev/apps/travelAgent/
+          sudo cp .env.development .env
+          pnpm install --no-frozen-lockfile
+
+      - name: Building and Deploying
+        run: |
+          cd dev
+          pnpm install --no-frozen-lockfile
+          pnpm build travelAgent
+          sudo service backend-dev-travelAgent restart
